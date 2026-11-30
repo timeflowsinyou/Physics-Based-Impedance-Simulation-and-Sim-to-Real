@@ -177,18 +177,20 @@ No independent real intrinsic-impedance ground truth is available. Real magnitud
 scripts/
   simulation/     calibrated dataset generator and shared response/forward model
   training/       original and magnitude N7-B training plus inference definitions
-  diagnostics/    load correlation, physics audit, and frozen 1–19 analysis
+  diagnostics/    physics audit, frozen-result analysis, and figure generation
   validation/     frozen real-data compensation/reference diagnostic
 results/
+  figures/        release figures in PNG and SVG
   simulation/     paired classification tables and figure
   magnitude/      magnitude/baseline table and figure
   real_validation/ compact real metrics, diagnostics, and figures
 docs/
   methodology.md
   reproduction.md
+tests/            public integrity checks
 ```
 
-The organized scripts are archival copies. Legacy root-level entry points are also included under descriptive filenames. External inputs must be supplied where defaults refer to the private project layout.
+Use the organized entry points in the methodology guide. The root-level inference module and historical generation and training entry points remain available for compatibility. Supply external inputs where defaults refer to the private project layout.
 
 ## Reproduction boundaries
 
