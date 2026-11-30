@@ -1,4 +1,4 @@
-"""Standalone inference for E2 N7K11 binary-pressure/load models."""
+"""Standalone inference for calibrated N7K11 binary-pressure/load models."""
 from __future__ import annotations
 
 from pathlib import Path

@@ -2,7 +2,7 @@
 
 ## Scope
 
-This archive covers the E2 continuous-load simulation, N7-A/N7-B dual-task training, physical-validity diagnostics, N7-B intrinsic-magnitude experiment, full 1–19 pressed-count evaluation, and frozen real-data diagnostic. It intentionally excludes unrelated historical studies.
+This archive covers the calibrated continuous-load simulation, N7-A/N7-B dual-task training, physical-validity diagnostics, N7-B intrinsic-magnitude experiment, full 1–19 pressed-count evaluation, and frozen real-data diagnostic. It intentionally excludes unrelated historical studies.
 
 ## Electrical network and measurement ordering
 
@@ -17,16 +17,16 @@ N7-B uses the following 11 physical pairs:
 
 Pair lookup is unordered: orientation in a stored pair does not change column selection. Real data use the acquisition's clockwise canonical node sequence `[1..7, 14..8]`; real and simulation pair indices are mapped separately by physical node IDs.
 
-## E2 simulation generation
+## Calibrated simulation generation
 
 The generator creates exactly 20,000 samples at 100 kHz:
 
 - 19,975 loaded samples with a uniformly selected pressed count from 1 through 19.
 - 25 unloaded samples.
-- One fixed E2 unloaded intrinsic reference containing 19 complex impedances.
+- One fixed calibrated unloaded intrinsic reference containing 19 complex impedances.
 - All 91 grounded-nodal boundary responses.
 
-Unpressed sensors retain the E2 baseline and zero load. Pressed sensors receive positive continuous loads and intrinsic impedances from a shared load-response library. The library fits normalized resistance and capacitance responses from five sensors measured at 5 kHz and transfers those normalized curves to the 100 kHz E2 baselines. PCHIP interpolation remains within the measured 0–1 kg range.
+Unpressed sensors retain the calibrated baseline and zero load. Pressed sensors receive positive continuous loads and intrinsic impedances from a shared load-response library. The library fits normalized resistance and capacitance responses from five sensors measured at 5 kHz and transfers those normalized curves to the 100 kHz calibrated baselines. PCHIP interpolation remains within the measured 0–1 kg range.
 
 This frequency transfer is an unvalidated simulation assumption. The generated dataset excludes parasitic boundary admittance.
 
@@ -79,6 +79,14 @@ The shared backbone contains residual Conv1d blocks with GroupNorm and ReLU:
 
 Each output head is `Linear(256,64) → ReLU → Linear(64,19)`. Classification uses BCE with logits and training-set class weights. Regression uses Smooth-L1 on pressed entries plus a 0.10-weighted unpressed term. Its combined-loss weight is 2.0. Optimization uses Adam (`lr=1e-3`, weight decay `1e-5`) and ReduceLROnPlateau (`factor=0.5`, patience 6, minimum LR `1e-5`). The best checkpoint is selected by total validation loss. Classification threshold selection uses validation data only.
 
+For the reviewed load and magnitude variants, the default objective is
+
+$$
+\mathcal L=\mathcal L_{\mathrm{BCE}}+2\bigl(\mathcal L_{\mathrm{pressed}}+0.10\,\mathcal L_{\mathrm{unpressed}}\bigr).
+$$
+
+Here $\mathcal L_{\mathrm{BCE}}$ is the class-weighted binary cross-entropy on logits. Both variants use mean Smooth-L1 error on truly pressed entries. On unpressed entries, the load variant penalizes the mean absolute predicted mass and the magnitude variant uses mean Smooth-L1 error. The load variant predicts mass in kg, with a sigmoid scaled to the configured maximum. The magnitude variant predicts a signed dimensionless change with a linear head.
+
 ## Evaluation
 
 The primary simulation evaluation reports every pressed count from 1 through 19. For each count it reports sample count, Micro-F1, Macro-F1 across all 19 sensors, Exact Match Accuracy, and minimum recall among sensors with positive support. Magnitude metrics include signed-change MAE/RMSE/bias, reconstructed magnitude errors in ohms, relative error, invalid reconstructions, and comparisons with:
@@ -89,6 +97,8 @@ The primary simulation evaluation reports every pressed count from 1 through 19.
 - per-sensor median conditioned on true pressed state (nondeployable oracle diagnostic).
 
 The 1–4 subgroup is secondary and is not a model-selection criterion.
+
+Micro-F1 pools true positives ($TP$), false positives ($FP$) and false negatives ($FN$) over sensor entries as $2TP/(2TP+FP+FN)$. Macro-F1 averages sensor-level F1. Exact match is the fraction of samples with all 19 labels correct. For $n$ scored regression entries with errors $e_i=\hat t_i-t_i$ in the target's units, MAE is $\sum_i|e_i|/n$, RMSE is $\sqrt{\sum_i e_i^2/n}$, and bias is $\sum_i e_i/n$. The count-stratified regression figures score truly pressed entries.
 
 ## Real-data diagnostic
 
@@ -121,24 +131,24 @@ It is applied exactly once in admittance space, never as impedance subtraction. 
 
 ## Supported commands
 
-The archived scripts retain their original command-line interfaces. From the original project layout, representative commands are:
+The archived scripts retain their original command-line interfaces. From the repository root, the commands below require the private inputs listed afterward.
 
 ```powershell
-python generate_e2_continuous_load_20k.py --check-only
-python train_e2_n7k11_binary_continuous_reviewed.py --check-only
-python train_e2_n7b_binary_intrinsic_magnitude.py --check-only
-python analyze_e2_n7b_full_pressed_count.py
-python validate_e2_n7b_magnitude_real_compensated.py --check-only
-python validate_e2_n7b_magnitude_real_compensated.py
+python scripts/simulation/generate_continuous_load_20k.py --help
+python scripts/training/train_n7k11_binary_continuous_reviewed.py --check-only
+python scripts/training/train_n7b_binary_intrinsic_magnitude.py --check-only
+python scripts/diagnostics/analyze_n7b_full_pressed_count.py
+python scripts/validation/validate_n7b_magnitude_real_compensated.py --check-only
+python scripts/validation/validate_n7b_magnitude_real_compensated.py
 ```
 
-Generation, training, and inference are not necessary to inspect the lightweight archived results. Script defaults contain historical local paths; use their supported path arguments when running elsewhere.
+Generation, training, and inference are not necessary to inspect the lightweight archived results. Use the supported path arguments or the documented input layout in each script. Historical input names and serialized metadata keys are retained where they locate or validate existing artifacts. Newly generated dataset filenames differ from the historical defaults, so pass the generated file explicitly with the downstream dataset argument.
 
 ## External inputs and privacy
 
 Full reproduction requires external inputs that are not published here:
 
-- the 19-sensor E2 calibration and provenance files;
+- the 19-sensor unloaded calibration and provenance files;
 - experimental resistance/capacitance workbook used for the normalized response library;
 - 20,000-sample complex simulation dataset;
 - frozen `.pt` checkpoints;
